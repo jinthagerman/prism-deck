@@ -4,7 +4,7 @@ A [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) plugin that 
 mod Minecraft instances on a Steam Deck without leaving Game Mode. It works with
 [Prism Launcher](https://prismlauncher.org) and adds each instance to the Steam library as its own game.
 
-**[Try the interactive walkthrough](https://jinthagerman.github.io/decky-prism/)** to see how it works.
+**[Try the interactive walkthrough](https://jinthagerman.github.io/prism-deck/)** to see how it works.
 
 > **Status: early.** The backend is tested against the live Modrinth, Mojang and Prism services, and Prism 12 loads the
 > instances it creates. The Game Mode interface has not been tested on a real Steam Deck yet.
@@ -55,7 +55,7 @@ The plugin is not in the Decky store, because the store does not accept plugins 
 Install it from the ZIP file instead:
 
 1. In Desktop Mode, download
-   **[prism-deck.zip](https://github.com/jinthagerman/decky-prism/releases/latest/download/prism-deck.zip)**. Do not
+   **[prism-deck.zip](https://github.com/jinthagerman/prism-deck/releases/latest/download/prism-deck.zip)**. Do not
    unpack it.
 2. Back in Game Mode, open Decky's settings and turn on Developer mode.
 3. In the Developer section, choose to install a plugin from a ZIP file and pick the download.
@@ -64,7 +64,7 @@ To stay in Game Mode, use the "install from URL" field in the same section with 
 newest version:
 
 ```
-https://github.com/jinthagerman/decky-prism/releases/latest/download/prism-deck.zip
+https://github.com/jinthagerman/prism-deck/releases/latest/download/prism-deck.zip
 ```
 
 When the plugin loads, it adds a Steam library entry for every instance already in Prism.

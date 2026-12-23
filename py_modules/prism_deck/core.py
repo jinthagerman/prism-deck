@@ -17,7 +17,7 @@ from .http import download, get_json
 MOJANG = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 FABRIC_META = "https://meta.prismlauncher.org/v1/net.fabricmc.fabric-loader/index.json"
 
-REPO = "jinthagerman/decky-prism"
+REPO = "jinthagerman/prism-deck"
 RELEASE_ASSET = "prism-deck.zip"
 
 KEEP_BACKUPS = 3

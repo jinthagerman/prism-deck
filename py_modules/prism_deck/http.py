@@ -10,7 +10,7 @@ import urllib.request
 
 from . import UserError
 
-USER_AGENT = "decky-prism"
+USER_AGENT = "prism-deck"
 _CA_FILES = ("/etc/ssl/certs/ca-certificates.crt", "/etc/ssl/cert.pem")
 _cache: dict = {}
 _CACHE_SECONDS = 300

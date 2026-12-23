@@ -1,5 +1,5 @@
 {
-  "name": "decky-prism",
+  "name": "prism-deck",
   "version": "0.1.1",
   "description": "Create, update and mod Prism Launcher Minecraft instances from Game Mode",
   "type": "module",
@@ -26,6 +26,6 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/jinthagerman/decky-prism.git"
+    "url": "git+https://github.com/jinthagerman/prism-deck.git"
   }
 }
