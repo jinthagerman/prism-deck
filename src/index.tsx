@@ -6,6 +6,7 @@ import { backend, FilterLevel } from "./backend";
 import { CreatePage } from "./CreatePage";
 import { InstancePage } from "./InstancePage";
 import { play, syncLibrary } from "./library";
+import { installUpdate } from "./selfUpdate";
 import { Busy, Note, prompt, toast, useLoad, useTask } from "./ui";
 
 const ROUTE = "/prism-deck";
@@ -67,6 +68,22 @@ const Parents: FC = () => {
   );
 };
 
+const PluginUpdateSection: FC = () => {
+  // Being offline is not worth an error here.
+  const { data: update } = useLoad(() => backend.pluginUpdate().catch(() => null));
+  const { busy, run } = useTask();
+  if (!update) return null;
+  return (
+    <PanelSection title="Plugin update">
+      <PanelSectionRow>
+        <ButtonItem layout="below" disabled={!!busy} onClick={() => run("Updating", () => installUpdate(update))}>
+          Update Prism Deck to {update.version}
+        </ButtonItem>
+      </PanelSectionRow>
+    </PanelSection>
+  );
+};
+
 const Panel: FC = () => {
   const { data: instances, error, reload } = useLoad(backend.listInstances);
   const { busy, run } = useTask();
@@ -79,6 +96,7 @@ const Panel: FC = () => {
 
   return (
     <>
+      <PluginUpdateSection />
       <PanelSection title="Instances">
         {error && <Note>{error}</Note>}
         {busy && <Busy text={busy} />}
@@ -131,6 +149,10 @@ export default definePlugin(() => {
   routerHook.addRoute(`${ROUTE}/new`, CreatePage, { exact: true });
   routerHook.addRoute(`${ROUTE}/instance/:id`, InstancePage, { exact: true });
   syncLibrary().catch((e) => console.warn("[Prism Deck] startup sync skipped:", e));
+  backend
+    .pluginUpdate()
+    .then((u) => u && toast("Prism Deck", `Version ${u.version} is available. Open the plugin to update.`))
+    .catch(() => undefined);
 
   return {
     name: "Prism Deck",

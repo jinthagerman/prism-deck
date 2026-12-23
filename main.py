@@ -24,7 +24,7 @@ def _call(name):
 class Plugin:
     async def _main(self):
         self.loop = asyncio.get_running_loop()
-        self.core = Core(decky.DECKY_USER_HOME, decky.DECKY_PLUGIN_SETTINGS_DIR, self._progress)
+        self.core = Core(decky.DECKY_USER_HOME, decky.DECKY_PLUGIN_SETTINGS_DIR, self._progress, decky.DECKY_PLUGIN_VERSION)
 
     async def _unload(self):
         pass
@@ -37,6 +37,6 @@ class Plugin:
 for _name in (
     "get_settings", "set_filter", "set_pin", "get_shortcuts", "set_shortcuts", "minecraft_versions", "check_server",
     "list_instances", "create", "list_mods", "search_mods", "add_mod", "remove_mod", "toggle_mod", "update",
-    "upgrade_plan", "upgrade",
+    "upgrade_plan", "upgrade", "plugin_update",
 ):
     setattr(Plugin, _name, _call(_name))

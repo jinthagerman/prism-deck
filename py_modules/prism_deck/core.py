@@ -15,6 +15,9 @@ from .http import download, get_json
 MOJANG = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 FABRIC_META = "https://meta.prismlauncher.org/v1/net.fabricmc.fabric-loader/index.json"
 
+REPO = "jinthagerman/decky-prism"
+RELEASE_ASSET = "prism-deck.zip"
+
 CONTROLIFY = "DOUdJVEm"
 SODIUM = "AANobbMI"
 # An instance is only "Deck ready" if these exist for its Minecraft version.
@@ -46,10 +49,11 @@ def _ver(text):
 
 
 class Core:
-    def __init__(self, home, settings_dir, progress=lambda text: None):
+    def __init__(self, home, settings_dir, progress=lambda text: None, version="0"):
         self.home = home
         self.settings_path = os.path.join(settings_dir, "settings.json")
         self.progress = progress
+        self.version = version
         self.lock = threading.RLock()  # one change at a time
         self._hashes = {}
 
@@ -116,6 +120,20 @@ class Core:
             s = self._settings()
             s.setdefault("shortcuts", {})[str(steam_id)] = shortcuts
             self._save(s)
+
+    # ---- plugin updates ----
+
+    def plugin_update(self):
+        """The newest published release if it is newer than this one, in the form Decky's installer wants."""
+        release = get_json(f"https://api.github.com/repos/{REPO}/releases/latest")
+        version = release["tag_name"].removeprefix("v")
+        if _ver(version) <= _ver(self.version):
+            return None
+        asset = next((a for a in release["assets"] if a["name"] == RELEASE_ASSET), None)
+        kind, _, digest = ((asset or {}).get("digest") or "").partition(":")
+        if kind != "sha256" or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            return None  # never offer an update that cannot be verified
+        return {"version": version, "url": asset["browser_download_url"], "sha256": digest}
 
     # ---- versions ----
 

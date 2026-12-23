@@ -5,7 +5,7 @@ logs=$(mktemp -d)
 trap 'rm -rf "$logs"' EXIT
 groups="Instances.test_lifecycle Instances.test_failed_download_changes_nothing
 Instances.test_missing_folder_is_an_error_not_an_empty_list Instances.test_paths_cannot_escape
-Instances.test_versions Mods Filter Pin Server"
+Instances.test_versions Mods PluginUpdate Filter Pin Server"
 pids=""
 for g in $groups; do
   python3 -m unittest -v "test_backend.$g" >"$logs/$g" 2>&1 &

@@ -136,6 +136,20 @@ class Mods(Base):
                 self.core.add_mod(iid, "appleskin")
 
 
+class PluginUpdate(Base):
+    def check(self, installed, tag="v0.10.0", digest="sha256:" + "a" * 64):
+        asset = {"name": core.RELEASE_ASSET, "digest": digest, "browser_download_url": "https://example.com/x.zip"}
+        self.core.version = installed
+        with mock.patch.object(core, "get_json", return_value={"tag_name": tag, "assets": [asset]}):
+            return self.core.plugin_update()
+
+    def test_plugin_update(self):
+        self.assertEqual(self.check("0.9.1")["version"], "0.10.0")
+        self.assertIsNone(self.check("0.10.0"))
+        self.assertIsNone(self.check("0.11.0"))
+        self.assertIsNone(self.check("0.9.1", digest=None))
+
+
 class Filter(unittest.TestCase):
     def reason(self, level, **p):
         return content_filter.blocked_reason(level, {"title": "", "description": "", "downloads": 10**9, **p})

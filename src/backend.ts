@@ -33,6 +33,11 @@ export interface MinecraftVersion {
   version: string;
   ready: boolean;
 }
+export interface PluginUpdate {
+  version: string;
+  url: string;
+  sha256: string;
+}
 export type Shortcuts = Record<string, { appid: number; name: string }>;
 
 type Reply<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -66,6 +71,7 @@ export const backend = {
   update: method<[id: string], number>("update"),
   upgradePlan: method<[id: string, target: string], { lost: string[] }>("upgrade_plan"),
   upgrade: method<[id: string, target: string], number>("upgrade"),
+  pluginUpdate: method<[], PluginUpdate | null>("plugin_update"),
 };
 
 export const message = (e: unknown) => (e instanceof Error ? e.message : String(e));

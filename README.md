@@ -45,20 +45,29 @@ version are skipped.
 
 ## Install
 
-There is no prebuilt download yet. On a computer with Node.js:
+The plugin is not in the Decky store, because the store does not accept plugins written mostly with AI and this one was.
+Install it from the ZIP file instead:
 
-```sh
-git clone https://github.com/jinthagerman/decky-prism.git
-cd decky-prism
-npm install
-npm run package
+1. In Desktop Mode, download
+   **[prism-deck.zip](https://github.com/jinthagerman/decky-prism/releases/latest/download/prism-deck.zip)**. Do not
+   unpack it.
+2. Back in Game Mode, open Decky's settings and turn on Developer mode.
+3. In the Developer section, choose to install a plugin from a ZIP file and pick the download.
+
+To stay in Game Mode, use the "install from URL" field in the same section with this address, which always points to the
+newest version:
+
+```
+https://github.com/jinthagerman/decky-prism/releases/latest/download/prism-deck.zip
 ```
 
-1. Copy `out/prism-deck.zip` to the Deck.
-2. In Decky's settings, turn on Developer mode.
-3. Install the plugin from the ZIP file in the Developer section.
-
 When the plugin loads, it adds a Steam library entry for every instance already in Prism.
+
+## Update
+
+The plugin checks GitHub for new versions when it starts and when you open it. If there is one, an **Update** button
+appears at the top of the plugin. Decky then downloads it, verifies its checksum and installs it. Settings, the PIN and
+library entries are kept.
 
 ## Good to know
 
@@ -100,6 +109,9 @@ npm run build       # build dist/index.js
 npm test            # backend tests, needs Python 3 and internet
 npm run package     # build out/prism-deck.zip
 ```
+
+To publish a release, run `npm version patch` (or `minor`) and then `git push --follow-tags`. GitHub Actions tests,
+builds and publishes it, and installed copies will offer the update.
 
 | Path | Contents |
 |---|---|
