@@ -1,6 +1,6 @@
 {
   "name": "decky-prism",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Create, update and mod Prism Launcher Minecraft instances from Game Mode",
   "type": "module",
   "private": true,
