@@ -35,7 +35,8 @@ class Plugin:
 
 
 for _name in (
-    "get_settings", "set_filter", "set_pin", "get_shortcuts", "set_shortcuts", "minecraft_versions", "check_server",
+    "get_settings", "set_filter", "set_pin", "get_shortcuts", "set_shortcuts", "minecraft_versions", "default_mods",
+    "check_server",
     "list_instances", "create", "list_mods", "search_mods", "add_mod", "remove_mod", "toggle_mod", "update",
     "upgrade_plan", "upgrade", "plugin_update",
 ):

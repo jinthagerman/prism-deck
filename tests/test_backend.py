@@ -12,7 +12,7 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "py_modules"))
-from prism_deck import UserError, content_filter, core, modrinth, prism, server_ping  # noqa: E402
+from prism_deck import UserError, content_filter, core, defaults, modrinth, prism, server_ping  # noqa: E402
 
 OLD, NEW = "26.2", "26.3"
 
@@ -57,8 +57,13 @@ class Instances(Base):
 
         controlify = next(m for m in c.list_mods(iid) if m["project"] == core.CONTROLIFY)
         api = next(m for m in c.list_mods(iid) if m["title"] == "Fabric API")
-        with self.assertRaisesRegex(UserError, "stay on"):
-            c.remove_mod(iid, controlify["file"])
+        c.toggle_mod(iid, controlify["file"], False)
+        yacl = next(m for m in c.list_mods(iid) if m["project"] == "1eAoo2KR")
+        c.toggle_mod(iid, yacl["file"], False)
+        with self.assertRaisesRegex(UserError, "This mod needs YetAnotherConfigLib"):
+            c.toggle_mod(iid, controlify["file"] + ".disabled", True)
+        c.toggle_mod(iid, yacl["file"] + ".disabled", True)
+        c.toggle_mod(iid, controlify["file"] + ".disabled", True)
         with self.assertRaisesRegex(UserError, "Still needed by"):
             c.toggle_mod(iid, api["file"], False)
 
@@ -86,6 +91,31 @@ class Instances(Base):
                 self.assertIn(NEW, row["version"]["game_versions"], row["file"])
         backups = os.path.join(self.instances, iid, "world-backups")
         self.assertTrue(os.path.isfile(os.path.join(backups, os.listdir(backups)[0], "Castle/level.dat")))
+
+    def test_default_mods_can_be_left_out(self):
+        rows = self.core.default_mods(OLD)
+        self.assertTrue(next(r for r in rows if r["controls"])["available"])
+        iid = self.core.create("Plain", OLD, "", [core.CONTROLIFY])["id"]
+        self.assertNotIn(core.CONTROLIFY, {m["project"] for m in self.core.list_mods(iid)})
+
+    def test_upgrade_without_controller_support(self):
+        """If a library Controlify needs is not ready, both are turned off and the move still works."""
+        c = self.core
+        iid = c.create("Early", OLD)["id"]
+        real = c._newer
+
+        def without_yacl(rows, mc):
+            return {i: v for i, v in real(rows, mc).items() if v["project_id"] != "1eAoo2KR"}
+
+        with mock.patch.object(c, "_newer", without_yacl):
+            self.assertTrue(any(t.startswith("Controlify") for t in c.upgrade_plan(iid, NEW)["lost"]))
+            c.upgrade(iid, NEW)
+        state = {m["project"]: m["enabled"] for m in c.list_mods(iid)}
+        self.assertEqual((state[core.CONTROLIFY], state["1eAoo2KR"], state[defaults.SODIUM]), (False, False, True))
+        # Once support arrives, Update fetches the right files and they can be turned on again.
+        c.update(iid)
+        for pid in ("1eAoo2KR", core.CONTROLIFY):
+            c.toggle_mod(iid, next(m["file"] for m in c.list_mods(iid) if m["project"] == pid), True)
 
     def test_failed_download_changes_nothing(self):
         iid = self.core.create("Safe", OLD)["id"]
@@ -161,6 +191,11 @@ class Filter(unittest.TestCase):
         self.assertTrue(self.reason("older", body="this is NSFW"))
         self.assertTrue(self.reason("young", downloads=10))
         self.assertFalse(self.reason("off", title="porn", downloads=0))
+
+    def test_default_mods_are_never_blocked(self):
+        for pid in core.REQUIRED + core.OPTIONAL:
+            self.assertIsNone(self.reason("young", id=pid, title="sexy", downloads=0))
+            self.assertIsNone(self.reason("young", project_id=pid, title="sexy", downloads=0))
 
     def test_harmless_words(self):
         for text in ("Begun", "Essex Middlesex", "skilled", "Farmer's Delight", "burgundy planks"):

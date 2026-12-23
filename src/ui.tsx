@@ -3,6 +3,8 @@ import { ConfirmModal, showModal, Spinner, TextField } from "@decky/ui";
 import { FC, ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { message } from "./backend";
 
+export { message };
+
 export const toast = (title: string, body: string) => toaster.toast({ title, body });
 
 /** Runs one action at a time, with progress text while it runs and a toast if it fails. */

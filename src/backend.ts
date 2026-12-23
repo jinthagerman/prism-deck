@@ -14,7 +14,13 @@ export interface Mod {
   title: string;
   version: string;
   icon: string;
-  locked: boolean;
+  controls: boolean;
+}
+export interface DefaultMod {
+  id: string;
+  title: string;
+  available: boolean;
+  controls: boolean;
 }
 export interface Hit {
   id: string;
@@ -59,7 +65,8 @@ export const backend = {
   minecraftVersions: method<[], { versions: MinecraftVersion[]; default: string | null }>("minecraft_versions"),
   checkServer: method<[address: string], { name: string; version: string | null; ready: boolean }>("check_server"),
   listInstances: method<[], Instance[]>("list_instances"),
-  create: method<[name: string, mc: string, server: string], { id: string; name: string; skipped: string[] }>("create"),
+  defaultMods: method<[mc: string], DefaultMod[]>("default_mods"),
+  create: method<[name: string, mc: string, server: string, without: string[]], { id: string; name: string; skipped: string[] }>("create"),
   listMods: method<[id: string], Mod[]>("list_mods"),
   searchMods: method<
     [id: string, query: string, offset: number],

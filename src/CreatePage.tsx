@@ -1,8 +1,8 @@
-import { DialogButton, DropdownItem, Field, Navigation, TextField } from "@decky/ui";
-import { FC, useState } from "react";
-import { backend } from "./backend";
+import { DialogButton, DropdownItem, Field, Navigation, TextField, ToggleField } from "@decky/ui";
+import { FC, useEffect, useState } from "react";
+import { backend, DefaultMod } from "./backend";
 import { syncLibrary } from "./library";
-import { Busy, Note, Page, toast, useLoad, useTask } from "./ui";
+import { Busy, message, Note, Page, toast, useLoad, useTask } from "./ui";
 
 export const CreatePage: FC = () => {
   const { data, error } = useLoad(backend.minecraftVersions);
@@ -13,7 +13,24 @@ export const CreatePage: FC = () => {
   const [serverNote, setServerNote] = useState("");
 
   const version = chosen ?? data?.default ?? undefined;
-  const ready = data?.versions.find((v) => v.version === version)?.ready ?? true;
+  const [mods, setMods] = useState<DefaultMod[]>();
+  const [modsError, setModsError] = useState("");
+  const [off, setOff] = useState<string[]>([]);
+  useEffect(() => {
+    if (!version) return;
+    let current = true; // ignore answers for a version that is no longer selected
+    setMods(undefined);
+    setModsError("");
+    backend
+      .defaultMods(version)
+      .then((m) => current && setMods(m))
+      .catch((e) => current && setModsError(message(e)));
+    return () => {
+      current = false;
+    };
+  }, [version]);
+  const controls = mods?.find((m) => m.controls);
+  const noControls = !!controls && (!controls.available || off.includes(controls.id));
 
   const check = () =>
     run("Asking the server", async () => {
@@ -29,7 +46,7 @@ export const CreatePage: FC = () => {
 
   const create = () =>
     run("Getting ready", async () => {
-      const made = await backend.create(name, version!, server);
+      const made = await backend.create(name, version!, server, off);
       await syncLibrary();
       toast(made.name, made.skipped.length ? `Added, without: ${made.skipped.join(", ")}` : "Added to your library");
       Navigation.NavigateBack();
@@ -67,14 +84,26 @@ export const CreatePage: FC = () => {
           description="To play together, everyone needs the same version."
           rgOptions={data.versions.map((v) => ({
             data: v.version,
-            label: v.ready ? v.version : `${v.version} (no controller support)`,
+            label: v.ready ? v.version : `${v.version} (default mods not ready)`,
           }))}
           selectedOption={version}
           disabled={!!busy}
           onChange={(o) => setChosen(o.data)}
         />
       )}
-      {!ready && <Note>The controller mod does not support this version, so the buttons will not work well.</Note>}
+      {mods?.map((mod) => (
+        <ToggleField
+          key={mod.id}
+          label={mod.title}
+          description={mod.available ? undefined : `Not ready for Minecraft ${version} yet`}
+          checked={mod.available && !off.includes(mod.id)}
+          disabled={!!busy || !mod.available}
+          onChange={(on) => setOff((o) => (on ? o.filter((id) => id !== mod.id) : [...o, mod.id]))}
+        />
+      ))}
+      {version && !mods && !modsError && <Busy text="Checking the default mods" />}
+      {modsError && <Note>{modsError}</Note>}
+      {noControls && <Note>Without the controller mod, the Deck's buttons will not work well in Minecraft.</Note>}
       {busy || (!data && !error) ? (
         <Busy text={busy ?? "Loading versions"} />
       ) : (

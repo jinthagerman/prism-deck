@@ -5,6 +5,8 @@ uses popularity as a rough signal. It will miss things and over-block others.
 """
 import re
 
+from .defaults import OPTIONAL, REQUIRED
+
 LEVELS = ("young", "older", "off")
 
 # Checked everywhere, including the full mod page.
@@ -47,7 +49,7 @@ def query_blocked(level, query):
 
 def blocked_reason(level, project, is_dependency=False):
     """Why this project is hidden at this level, or None. Takes a search hit or a full project."""
-    if level == "off":
+    if level == "off" or (project.get("project_id") or project.get("id")) in REQUIRED + OPTIONAL:
         return None
     slug = (project.get("slug") or "").replace("-", " ").replace("_", " ")
     tags = " ".join(project.get("categories") or [])

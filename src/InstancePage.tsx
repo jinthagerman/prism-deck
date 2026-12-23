@@ -5,6 +5,8 @@ import { backend, Hit, Instance } from "./backend";
 import { play } from "./library";
 import { Busy, confirm, Icon, Note, toast, useLoad, useTask } from "./ui";
 
+const NO_CONTROLS = "The Deck's buttons will not work well in Minecraft without it.";
+
 type Task = ReturnType<typeof useTask>;
 
 const Installed: FC<{ instance: Instance; task: Task }> = ({ instance, task: { busy, run } }) => {
@@ -21,12 +23,13 @@ const Installed: FC<{ instance: Instance; task: Task }> = ({ instance, task: { b
             <ToggleField
               icon={<Icon url={mod.icon} />}
               label={mod.title}
-              description={mod.locked ? "Makes the controls work" : mod.version || "Not from Modrinth"}
+              description={mod.controls ? "Makes the controls work" : mod.version || "Not from Modrinth"}
               checked={mod.enabled}
-              disabled={!!busy || mod.locked}
+              disabled={!!busy}
               onChange={(on) =>
                 run("Saving", async () => {
                   try {
+                    if (!on && mod.controls && !(await confirm(`Turn off ${mod.title}?`, NO_CONTROLS, "Turn off"))) return;
                     await backend.toggleMod(instance.id, mod.file, on);
                   } finally {
                     await reload();
@@ -35,21 +38,20 @@ const Installed: FC<{ instance: Instance; task: Task }> = ({ instance, task: { b
               }
             />
           </div>
-          {!mod.locked && (
-            <DialogButton
-              style={{ width: 48, minWidth: 0, padding: 12 }}
-              disabled={!!busy}
-              onClick={async () => {
-                if (!(await confirm(`Remove ${mod.title}?`, "Things it added to your worlds will disappear.", "Remove"))) return;
-                run("Removing", async () => {
-                  await backend.removeMod(instance.id, mod.file);
-                  await reload();
-                });
-              }}
-            >
-              <FaTrash />
-            </DialogButton>
-          )}
+          <DialogButton
+            style={{ width: 48, minWidth: 0, padding: 12 }}
+            disabled={!!busy}
+            onClick={async () => {
+              const warning = mod.controls ? NO_CONTROLS : "Things it added to your worlds will disappear.";
+              if (!(await confirm(`Remove ${mod.title}?`, warning, "Remove"))) return;
+              run("Removing", async () => {
+                await backend.removeMod(instance.id, mod.file);
+                await reload();
+              });
+            }}
+          >
+            <FaTrash />
+          </DialogButton>
         </Focusable>
       ))}
     </>
@@ -139,8 +141,8 @@ const Update: FC<{ instance: Instance; task: Task; onChanged: () => void }> = ({
   const { data } = useLoad(backend.minecraftVersions);
   const [target, setTarget] = useState<string>();
   const at = data?.versions.findIndex((v) => v.version === instance.minecraft) ?? -1;
-  const newer = at > 0 ? data!.versions.slice(0, at).filter((v) => v.ready) : [];
-  const selected = target ?? newer[0]?.version;
+  const newer = at > 0 ? data!.versions.slice(0, at) : [];
+  const selected = target ?? (newer.find((v) => v.ready) ?? newer[0])?.version;
 
   const upgrade = () =>
     run("Checking mods", async () => {
@@ -151,6 +153,7 @@ const Update: FC<{ instance: Instance; task: Task; onChanged: () => void }> = ({
           <p>Worlds are backed up first. They cannot go back to {instance.minecraft} after being opened.</p>
           {instance.server && <p>The server has to run {selected} too, or you will not be able to join.</p>}
           {lost.length > 0 && <p>These mods are not ready yet and will be turned off: {lost.join(", ")}</p>}
+          {lost.some((m) => m.startsWith("Controlify")) && <p>{NO_CONTROLS}</p>}
         </>,
         "Move",
       );
@@ -180,7 +183,7 @@ const Update: FC<{ instance: Instance; task: Task; onChanged: () => void }> = ({
         <>
           <DropdownItem
             label="Move to a newer Minecraft"
-            rgOptions={newer.map((v) => ({ data: v.version, label: v.version }))}
+            rgOptions={newer.map((v) => ({ data: v.version, label: v.ready ? v.version : `${v.version} (default mods not ready)` }))}
             selectedOption={selected}
             disabled={!!busy}
             onChange={(o) => setTarget(o.data)}
@@ -190,7 +193,7 @@ const Update: FC<{ instance: Instance; task: Task; onChanged: () => void }> = ({
           </DialogButton>
         </>
       ) : (
-        data && <Note>This is the newest Minecraft version that works with the controller mod.</Note>
+        data && <Note>This is the newest Minecraft version.</Note>
       )}
     </>
   );

@@ -7,9 +7,11 @@ import re
 import shutil
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 from . import UserError, modrinth, prism, server_ping
 from .content_filter import LEVELS, blocked_reason
+from .defaults import CONTROLIFY, OPTIONAL, REQUIRED
 from .http import download, get_json
 
 MOJANG = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
@@ -18,18 +20,6 @@ FABRIC_META = "https://meta.prismlauncher.org/v1/net.fabricmc.fabric-loader/inde
 REPO = "jinthagerman/decky-prism"
 RELEASE_ASSET = "prism-deck.zip"
 
-CONTROLIFY = "DOUdJVEm"
-SODIUM = "AANobbMI"
-# An instance is only "Deck ready" if these exist for its Minecraft version.
-REQUIRED = [CONTROLIFY, SODIUM]
-# Installed when available, skipped when not.
-OPTIONAL = [
-    "gvQqBUqZ",  # Lithium
-    "uXXizFIs",  # FerriteCore
-    "5ZwdcRci",  # ImmediatelyFast
-    "NNAgCjsB",  # Entity Culling
-    "mOgUt4GM",  # Mod Menu
-]
 KEEP_BACKUPS = 3
 OPTIONS_TXT = """\
 onboardAccessibility:false
@@ -155,6 +145,15 @@ class Core:
         rows = [{"version": v, "ready": v in ready} for v in self._releases() if v in fabric]
         return {"versions": rows, "default": next((r["version"] for r in rows if r["ready"]), None)}
 
+    def default_mods(self, mc):
+        """The default mods, and whether each one supports this Minecraft version yet."""
+        ids = REQUIRED + OPTIONAL
+        info = modrinth.projects(ids)
+        with ThreadPoolExecutor(4) as pool:
+            found = list(pool.map(lambda pid: modrinth.best_version(pid, mc), ids))
+        return [{"id": pid, "title": info[pid]["title"], "available": bool(v), "controls": pid == CONTROLIFY}
+                for pid, v in zip(ids, found)]
+
     def check_server(self, address):
         name = server_ping.ping(address)
         version = server_ping.match_version(name, self._releases())
@@ -175,7 +174,7 @@ class Core:
                 raise UserError("Close the game first.")
         return path, info
 
-    def create(self, name, mc, server=""):
+    def create(self, name, mc, server="", without=()):
         name = re.sub(r"[\x00-\x1f\x7f]", "", name).strip()[:40]
         if not name:
             raise UserError("Give it a name first.")
@@ -191,6 +190,8 @@ class Core:
             self.progress("Finding mods")
             wanted, skipped = [], []
             for pid in REQUIRED + OPTIONAL:
+                if pid in without:
+                    continue
                 if modrinth.best_version(pid, mc):
                     wanted.append(pid)
                 else:
@@ -280,7 +281,7 @@ class Core:
                 "file": r["file"], "enabled": r["enabled"], "project": p["id"] if p else None,
                 "title": p["title"] if p else r["file"].split(".jar")[0],
                 "version": v["version_number"] if v else "", "icon": (p.get("icon_url") or "") if p else "",
-                "locked": bool(p) and p["id"] == CONTROLIFY,
+                "controls": bool(p) and p["id"] == CONTROLIFY,
             })
         return sorted(out, key=lambda m: m["title"].lower())
 
@@ -322,8 +323,6 @@ class Core:
         if not row["version"]:
             return
         pid = row["version"]["project_id"]
-        if pid == CONTROLIFY:
-            raise UserError("Controlify makes the controls work, so it has to stay on.")
         users = [
             r["version"]["project_id"] for r in rows
             if r["enabled"] and r["version"] and r is not row and pid in modrinth.required_deps(r["version"])
@@ -331,6 +330,16 @@ class Core:
         if users:
             names = ", ".join(p["title"] for p in modrinth.projects(users).values())
             raise UserError(f"Still needed by: {names}.")
+
+    @staticmethod
+    def _check_needs(rows, row):
+        if not row["version"]:
+            return
+        on = {r["version"]["project_id"] for r in rows if r["version"] and r["enabled"]}
+        missing = [d for d in modrinth.required_deps(row["version"]) if d not in on]
+        if missing:
+            names = ", ".join(p["title"] for p in modrinth.projects(missing).values())
+            raise UserError(f"This mod needs {names}. Turn on or add that first.")
 
     def remove_mod(self, iid, file):
         with self.lock:
@@ -348,6 +357,7 @@ class Core:
             if enabled:
                 if row["version"] and info["minecraft"] not in row["version"]["game_versions"]:
                     raise UserError(f"This mod is not made for Minecraft {info['minecraft']}. Try Update first.")
+                self._check_needs(rows, row)
                 target = file[: -len(".disabled")]
             else:
                 self._check_not_needed(rows, row)
@@ -438,16 +448,25 @@ class Core:
         if info["minecraft"] in releases and releases.index(target) >= releases.index(info["minecraft"]):
             raise UserError("Worlds cannot be moved to an older Minecraft version.")
         _, rows = self._installed(path)
-        newer = self._newer(rows, target)
-        lost = self._unfit(rows, newer, target)
+        lost = self._unfit(rows, self._newer(rows, target), target)
         info = modrinth.projects([rows[i]["version"]["project_id"] for i in lost if rows[i]["version"]])
         return {"lost": [info[rows[i]["version"]["project_id"]]["title"] if rows[i]["version"] else rows[i]["file"]
                          for i in lost if rows[i]["enabled"]]}
 
     @staticmethod
     def _unfit(rows, newer, target):
-        return [i for i, r in enumerate(rows)
+        """Rows that cannot run on target, including mods whose own requirements cannot. Drops them from newer."""
+        lost = [i for i, r in enumerate(rows)
                 if i not in newer and not (r["version"] and target in r["version"]["game_versions"])]
+        while True:
+            gone = {rows[i]["version"]["project_id"] for i in lost if rows[i]["version"]}
+            more = [i for i, r in enumerate(rows) if i not in lost and r["version"]
+                    and gone & set(modrinth.required_deps(newer.get(i) or r["version"]))]
+            if not more:
+                return sorted(lost)
+            lost += more
+            for i in more:
+                newer.pop(i, None)
 
     def upgrade(self, iid, target):
         """Move to a newer Minecraft version: back up worlds, update mods, turn off what does not fit."""
@@ -457,8 +476,6 @@ class Core:
             folder, rows = self._installed(path)
             newer = self._newer(rows, target)
             lost = self._unfit(rows, newer, target)
-            if any(rows[i]["version"] and rows[i]["version"]["project_id"] == CONTROLIFY for i in lost):
-                raise UserError(f"The controller mod does not support Minecraft {target} yet.")
             loader = self._best_loader(path)
 
             def before():

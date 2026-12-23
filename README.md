@@ -33,8 +33,12 @@ mod Minecraft instances on a Steam Deck without leaving Game Mode. It works with
 | [Entity Culling](https://modrinth.com/mod/entityculling) | Skips drawing things you cannot see |
 | [Mod Menu](https://modrinth.com/mod/modmenu) | In-game mod settings |
 
-Libraries these mods require, such as Fabric API, are added as well. Mods that do not support the chosen Minecraft
-version are skipped.
+Libraries these mods require, such as Fabric API, are added as well. Any default mod can be switched off when creating an
+instance or later, including the controller mod.
+
+That helps when a new Minecraft version is out before the mods are. Mods that are not ready are left out of a new
+instance, or turned off when moving an existing one. Once they support that version, add the ones that were left out, or
+press **Update** and switch the others back on.
 
 ## Requirements
 
