@@ -4,6 +4,8 @@ A [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) plugin that 
 mod Minecraft instances on a Steam Deck without leaving Game Mode. It works with
 [Prism Launcher](https://prismlauncher.org) and adds each instance to the Steam library as its own game.
 
+**[Try the interactive walkthrough](https://jinthagerman.github.io/decky-prism/)** to see how it works.
+
 > **Status: early.** The backend is tested against the live Modrinth, Mojang and Prism services, and Prism 12 loads the
 > instances it creates. The Game Mode interface has not been tested on a real Steam Deck yet.
 
@@ -123,6 +125,7 @@ builds and publishes it, and installed copies will offer the update.
 | `main.py` | Entry point Decky calls |
 | `py_modules/prism_deck/` | Instances, mods, filter and server checks (Python standard library only) |
 | `tests/` | Backend tests |
+| `docs/` | The walkthrough, served by GitHub Pages |
 
 ## License
 
