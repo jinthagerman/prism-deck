@@ -1,39 +1,113 @@
 # Prism Deck
 
-A Decky Loader plugin for creating, updating and modding Prism Launcher Minecraft instances from Game Mode.
+A [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) plugin that lets kids (or anyone) create, update and
+mod Minecraft instances on a Steam Deck without leaving Game Mode. It works with
+[Prism Launcher](https://prismlauncher.org) and adds each instance to the Steam library as its own game.
 
-- **Create** an instance with a name, a Minecraft version and an optional server address. It comes with Controlify
-  (controller support) and performance mods. The default is the newest Minecraft version the controller mod supports.
-- **Play** from the Steam library, where every Prism instance gets its own entry, or from the plugin.
-- **Add mods** from Modrinth. Only mods that fit the instance are shown, and the mods they need come along.
-- **Update** mods without changing the Minecraft version. Moving to a newer Minecraft is separate: it backs up worlds to
-  `world-backups` in the instance folder (the last 3 are kept) and turns off mods that are not ready.
+> **Status: early.** The backend is tested against the live Modrinth, Mojang and Prism services, and Prism 12 loads the
+> instances it creates. The Game Mode interface has not been tested on a real Steam Deck yet.
+
+## Features
+
+- **Create an instance** with a name, a Minecraft version and an optional server address. "Find version" asks the server
+  what it runs and selects the matching version.
+- **Controller-ready by default.** New instances use Fabric and come with the mods below. The default Minecraft version
+  is the newest one the controller mod supports, which can be slightly behind the latest release.
+- **Play from the Steam library.** Every Prism instance gets its own entry with its own artwork. There is a Play button
+  in the plugin too.
+- **Add mods from Modrinth.** Only mods that fit the instance are shown, and required dependencies are installed
+  automatically.
+- **Update safely.** Updating mods never changes the Minecraft version. Moving to a newer Minecraft is a separate step
+  that backs up worlds first and turns off mods that are not ready.
+- **Mod filter with a parent PIN.** See [the limits](#the-mod-filter) before relying on it.
+
+### Default mods
+
+| Mod | Purpose |
+|---|---|
+| [Controlify](https://modrinth.com/mod/controlify) | Controller support |
+| [Sodium](https://modrinth.com/mod/sodium) | Faster rendering |
+| [Lithium](https://modrinth.com/mod/lithium) | Faster game logic |
+| [FerriteCore](https://modrinth.com/mod/ferrite-core) | Lower memory use |
+| [ImmediatelyFast](https://modrinth.com/mod/immediatelyfast) | Faster interface and text rendering |
+| [Entity Culling](https://modrinth.com/mod/entityculling) | Skips drawing things you cannot see |
+| [Mod Menu](https://modrinth.com/mod/modmenu) | In-game mod settings |
+
+Libraries these mods require, such as Fabric API, are added as well. Mods that do not support the chosen Minecraft
+version are skipped.
 
 ## Requirements
 
 - Decky Loader 4 or newer
-- Prism Launcher from Discover (Flatpak), opened once in Desktop Mode and signed in to a Microsoft account
-- Prism's automatic Java download switched on (Settings > Java)
+- Prism Launcher installed from Discover (the Flatpak), opened once in Desktop Mode and signed in to a Microsoft account
+  that owns Minecraft
+- Automatic Java download switched on in Prism's Java settings
 
 ## Install
 
-    npm install
-    npm run package
+There is no prebuilt download yet. On a computer with Node.js:
 
-Copy `out/prism-deck.zip` to the Deck. In Decky's settings turn on Developer mode, then use Developer > Install Plugin
-from ZIP File.
+```sh
+git clone https://github.com/jinthagerman/decky-prism.git
+cd decky-prism
+npm install
+npm run package
+```
+
+1. Copy `out/prism-deck.zip` to the Deck.
+2. In Decky's settings, turn on Developer mode.
+3. Install the plugin from the ZIP file in the Developer section.
+
+When the plugin loads, it adds a Steam library entry for every instance already in Prism.
 
 ## Good to know
 
-- **The mod filter is not an age rating.** Modrinth has none. The filter matches keywords and hides little-used mods, so
-  it can miss things and block harmless ones. Set a PIN so it cannot be switched off. The filter only covers this plugin:
-  Desktop Mode and Prism itself are not restricted.
-- **Deleting** an instance is only possible in Prism, because it deletes worlds. The next sync removes its library entry.
-  Sync never touches library entries it did not create.
-- **Find version** needs a direct address. Servers that are only reachable through a DNS SRV record can still be joined,
-  but the version has to be picked by hand.
-- Mods can only be managed on Fabric instances. Others still get a library entry.
+### The mod filter
+
+Modrinth has no age ratings, so **this is not an age rating**. The filter matches keywords and hides little-used mods. It
+will miss some unsuitable mods and hide some harmless ones.
+
+| Level | Tries to hide |
+|---|---|
+| Younger kids (default) | Adult content, gore, drugs, gambling, horror, guns, flashing effects, and mods under 50,000 downloads |
+| Older kids | Adult content, gore, drugs, gambling, and mods under 5,000 downloads |
+| Off | Nothing |
+
+Set a PIN, or anyone can turn the filter off. It only covers this plugin: Prism and Desktop Mode are not restricted.
+
+### Servers
+
+- Everyone generally needs the same Minecraft version as the server.
+- Mods that add blocks, items or mobs usually have to be on the server too. The default mods do not.
+- "Find version" does not follow DNS SRV records. If it gets no answer, pick the version by hand.
+
+### Worlds and deleting
+
+- Moving to a newer Minecraft copies worlds to `world-backups` inside the instance folder. The last three backups are
+  kept.
+- Instances can only be deleted in Prism, because that deletes their worlds. The next sync removes the library entry.
+  Sync never touches entries the plugin did not create.
+
+### Other mod loaders
+
+Forge, NeoForge, Quilt and vanilla instances get a library entry, but their mods cannot be managed here.
 
 ## Development
 
-`npm test` runs the backend against the live Modrinth, Mojang and Prism services. `npm run typecheck` checks the frontend.
+```sh
+npm run typecheck   # check the frontend types
+npm run build       # build dist/index.js
+npm test            # backend tests, needs Python 3 and internet
+npm run package     # build out/prism-deck.zip
+```
+
+| Path | Contents |
+|---|---|
+| `src/` | Interface and Steam library sync (TypeScript, React) |
+| `main.py` | Entry point Decky calls |
+| `py_modules/prism_deck/` | Instances, mods, filter and server checks (Python standard library only) |
+| `tests/` | Backend tests |
+
+## License
+
+[BSD 3-Clause](LICENSE). Not affiliated with Mojang, Microsoft, Valve, Modrinth or Prism Launcher.
