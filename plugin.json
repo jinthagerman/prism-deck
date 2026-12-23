@@ -1,0 +1,11 @@
+{
+  "name": "Prism Deck",
+  "author": "decky-prism contributors",
+  "flags": [],
+  "api_version": 1,
+  "publish": {
+    "tags": ["minecraft", "prism", "library"],
+    "description": "Create, update and mod Prism Launcher Minecraft instances from Game Mode.",
+    "image": ""
+  }
+}
