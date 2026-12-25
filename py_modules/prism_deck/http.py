@@ -59,11 +59,11 @@ def post_json(url, body):
         return json.load(r)
 
 
-def download(url, dest, sha512):
+def download(url, dest, sha512, hosts=("cdn.modrinth.com",)):
     """Download to dest, and keep it only if the checksum matches."""
     parts = urllib.parse.urlsplit(url)
-    if parts.scheme != "https" or parts.hostname != "cdn.modrinth.com":
-        raise UserError("Refused to download a mod from outside Modrinth.")
+    if parts.scheme != "https" or parts.hostname not in hosts:
+        raise UserError("Refused to download a mod from an unknown place.")
     digest = hashlib.sha512()
     try:
         with _open(url) as r, open(dest, "wb") as f:

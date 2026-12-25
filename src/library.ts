@@ -1,4 +1,4 @@
-import { backend, Instance, Shortcuts } from "./backend";
+import { backend, cloud, Instance, Shortcuts } from "./backend";
 import { drawArt } from "./art";
 
 const FLATPAK = "/usr/bin/flatpak";
@@ -7,7 +7,7 @@ const PRISM = "org.prismlauncher.PrismLauncher";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** The signed-in Steam account, once Steam has loaded its library. */
-async function steamReady(): Promise<string> {
+export async function steamReady(): Promise<string> {
   for (let i = 0; i < 60; i++) {
     const id = window.App?.m_CurrentUser?.strSteamID;
     // Without a loaded library, every existing entry would look deleted and be added twice.
@@ -80,6 +80,8 @@ export function syncLibrary(): Promise<{ added: number; removed: number }> {
 }
 
 export async function play(id: string) {
+  // Joining wakes a doodcraft world as well, so this only shortens the wait.
+  steamReady().then((steamId) => cloud.wake(steamId, id)).catch(() => undefined);
   let entry = (await backend.getShortcuts(await steamReady()))[id];
   if (!entry || !appStore.GetAppOverviewByAppID(entry.appid)) {
     await syncLibrary();

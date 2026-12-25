@@ -3,6 +3,7 @@ import { FC, ReactNode, useState } from "react";
 import { FaTrash } from "react-icons/fa";
 import { backend, Hit, Instance } from "./backend";
 import { play } from "./library";
+import { LocalWorlds } from "./LocalWorlds";
 import { Busy, confirm, Icon, Note, toast, useLoad, useTask } from "./ui";
 
 const NO_CONTROLS = "The Deck's buttons will not work well in Minecraft without it.";
@@ -215,6 +216,7 @@ export const InstancePage: FC = () => {
   }
   const props = { instance, task };
   const shown = (content: ReactNode) => <div style={{ paddingBottom: 48 }}>{content}</div>;
+  const local = { id: "worlds", title: "Worlds", content: shown(<LocalWorlds {...props} onMoved={reload} />) };
   return (
     <div style={{ marginTop: 40, height: "calc(100% - 40px)", display: "flex", flexDirection: "column" }}>
       <Focusable style={{ display: "flex", alignItems: "center", gap: 16, padding: "12px 48px 0" }}>
@@ -233,27 +235,35 @@ export const InstancePage: FC = () => {
           Play
         </DialogButton>
       </Focusable>
-      {instance.loader === "Fabric" ? (
-        <div style={{ flexGrow: 1, minHeight: 0 }}>
-          <Tabs
-            activeTab={tab}
-            onShowTab={setTab}
-            autoFocusContents
-            tabs={[
-              { id: "installed", title: "Mods", content: shown(<Installed {...props} />) },
-              { id: "search", title: "Add mods", content: shown(<Search {...props} />) },
-              { id: "update", title: "Update", content: shown(<Update {...props} onChanged={reload} />) },
-            ]}
-          />
-        </div>
-      ) : (
-        <div style={{ padding: "16px 48px" }}>
-          <Note>
-            This instance uses {instance.loader ?? "no mod loader"}. You can play it here, but mods can only be managed on
-            Fabric instances.
-          </Note>
-        </div>
-      )}
+      <div style={{ flexGrow: 1, minHeight: 0 }}>
+        <Tabs
+          activeTab={tab}
+          onShowTab={setTab}
+          autoFocusContents
+          tabs={
+            instance.loader === "Fabric"
+              ? [
+                  { id: "installed", title: "Mods", content: shown(<Installed {...props} />) },
+                  { id: "search", title: "Add mods", content: shown(<Search {...props} />) },
+                  { id: "update", title: "Update", content: shown(<Update {...props} onChanged={reload} />) },
+                  local,
+                ]
+              : [
+                  {
+                    id: "installed",
+                    title: "Mods",
+                    content: shown(
+                      <Note>
+                        This instance uses {instance.loader ?? "no mod loader"}. You can play it here, but mods can only be
+                        managed on Fabric instances.
+                      </Note>,
+                    ),
+                  },
+                  local,
+                ]
+          }
+        />
+      </div>
     </div>
   );
 };

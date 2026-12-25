@@ -4,6 +4,7 @@ import { FC } from "react";
 import { FaCog, FaCube, FaPlay } from "react-icons/fa";
 import { backend, FilterLevel } from "./backend";
 import { CreatePage } from "./CreatePage";
+import { CloudSection, DoodcraftPage } from "./Doodcraft";
 import { InstancePage } from "./InstancePage";
 import { play, syncLibrary } from "./library";
 import { installUpdate } from "./selfUpdate";
@@ -140,6 +141,7 @@ const Panel: FC = () => {
           </ButtonItem>
         </PanelSectionRow>
       </PanelSection>
+      <CloudSection open={() => open("doodcraft")} onChanged={reload} />
       <Parents />
     </>
   );
@@ -148,6 +150,7 @@ const Panel: FC = () => {
 export default definePlugin(() => {
   routerHook.addRoute(`${ROUTE}/new`, CreatePage, { exact: true });
   routerHook.addRoute(`${ROUTE}/instance/:id`, InstancePage, { exact: true });
+  routerHook.addRoute(`${ROUTE}/doodcraft`, DoodcraftPage, { exact: true });
   syncLibrary().catch((e) => console.warn("[Prism Deck] startup sync skipped:", e));
   backend
     .pluginUpdate()
@@ -162,6 +165,7 @@ export default definePlugin(() => {
     onDismount() {
       routerHook.removeRoute(`${ROUTE}/new`);
       routerHook.removeRoute(`${ROUTE}/instance/:id`);
+      routerHook.removeRoute(`${ROUTE}/doodcraft`);
     },
   };
 });

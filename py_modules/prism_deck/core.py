@@ -1,4 +1,5 @@
 """What the plugin can do. Blocking code: main.py runs it in a worker thread."""
+import contextlib
 import hashlib
 import hmac
 import json
@@ -9,7 +10,8 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from . import UserError, modrinth, prism, server_ping
+from . import UserError, modrinth, packs, prism, server_ping, worlds
+from .cloud import Cloud
 from .content_filter import LEVELS, blocked_reason
 from .defaults import CONTROLIFY, OPTIONAL, REQUIRED
 from .http import download, get_json
@@ -46,6 +48,7 @@ class Core:
         self.version = version
         self.lock = threading.RLock()  # one change at a time
         self._hashes = {}
+        self.cloud = Cloud(self)
 
     # ---- settings and parental lock ----
 
@@ -61,7 +64,8 @@ class Core:
 
     def _save(self, settings):
         os.makedirs(os.path.dirname(self.settings_path), exist_ok=True)
-        prism.write_atomic(self.settings_path, json.dumps(settings, indent=2))
+        # Holds the doodcraft sign-in, so nobody else may read it.
+        prism.write_atomic(self.settings_path, json.dumps(settings, indent=2), 0o600)
 
     def get_settings(self):
         s = self._settings()
@@ -174,19 +178,56 @@ class Core:
                 raise UserError("Close the game first.")
         return path, info
 
-    def create(self, name, mc, server="", without=()):
+    def _new_name(self, name):
         name = re.sub(r"[\x00-\x1f\x7f]", "", name).strip()[:40]
         if not name:
             raise UserError("Give it a name first.")
+        if any(i["name"].lower() == name.lower() for i in prism.list_instances(self.home)):
+            raise UserError("There is already an instance with that name.")
+        return name
+
+    @contextlib.contextmanager
+    def _building(self, name, server=""):
+        """Yields (staging folder, folder name). The instance appears in Prism only if the block finishes."""
+        base = prism.instances_dir(self.home)
+        # Plain ASCII folder name: it goes into the Steam launch options.
+        slug = re.sub(r"[^A-Za-z0-9]+", "-", name).strip("-") or "minecraft"
+        iid, n = slug, 2
+        while os.path.exists(os.path.join(base, iid)):
+            iid, n = f"{slug}-{n}", n + 1
+        # Build beside the others without instance.cfg, so Prism ignores it until it is complete.
+        staging = os.path.join(base, f".decky-new-{iid}")
+        shutil.rmtree(staging, ignore_errors=True)
+        try:
+            game = os.path.join(staging, "minecraft")
+            os.makedirs(os.path.join(game, "mods"))
+            yield staging, iid
+            options = os.path.join(game, "options.txt")
+            if not os.path.exists(options):
+                with open(options, "w", encoding="utf-8") as f:
+                    f.write(OPTIONS_TXT)
+            cfg = {
+                "ConfigVersion": "1.3", "InstanceType": "OneSix", "name": name, "iconKey": "default",
+                "OverrideMemory": True, "MinMemAlloc": 512, "MaxMemAlloc": 4096,
+            }
+            if server:
+                cfg.update(JoinServerOnLaunch=True, JoinServerOnLaunchAddress=server)
+                with open(os.path.join(game, "servers.dat"), "wb") as f:
+                    f.write(prism.servers_dat(name, server))
+            prism.write_cfg(os.path.join(staging, "instance.cfg"), cfg)
+            os.rename(staging, os.path.join(base, iid))
+        except BaseException:
+            shutil.rmtree(staging, ignore_errors=True)
+            raise
+
+    def create(self, name, mc, server="", without=()):
         server = server.strip()
         if server:
             server_ping.parse_address(server)
         with self.lock:
+            name = self._new_name(name)
             if mc not in self._releases():
                 raise UserError(f"Unknown Minecraft version {mc}.")
-            base = prism.instances_dir(self.home)
-            if any(i["name"].lower() == name.lower() for i in prism.list_instances(self.home)):
-                raise UserError("There is already an instance with that name.")
             self.progress("Finding mods")
             wanted, skipped = [], []
             for pid in REQUIRED + OPTIONAL:
@@ -197,37 +238,87 @@ class Core:
                 else:
                     skipped.append(modrinth.project(pid)["title"])
             picked = modrinth.resolve(wanted, mc) if wanted else []
-
-            # Plain ASCII folder name: it goes into the Steam launch options.
-            slug = re.sub(r"[^A-Za-z0-9]+", "-", name).strip("-") or "minecraft"
-            iid, n = slug, 2
-            while os.path.exists(os.path.join(base, iid)):
-                iid, n = f"{slug}-{n}", n + 1
-
-            # Build beside the others without instance.cfg, so Prism ignores it until it is complete.
-            staging = os.path.join(base, f".decky-new-{iid}")
-            shutil.rmtree(staging, ignore_errors=True)
-            try:
-                game = os.path.join(staging, "minecraft")
-                os.makedirs(os.path.join(game, "mods"))
-                self._fetch(picked, os.path.join(game, "mods"))
-                with open(os.path.join(game, "options.txt"), "w", encoding="utf-8") as f:
-                    f.write(OPTIONS_TXT)
+            with self._building(name, server) as (staging, iid):
+                self._fetch(picked, os.path.join(staging, "minecraft/mods"))
                 prism.write_pack(staging, prism.new_pack(mc, self._loader()))
-                cfg = {
-                    "ConfigVersion": "1.3", "InstanceType": "OneSix", "name": name, "iconKey": "default",
-                    "OverrideMemory": True, "MinMemAlloc": 512, "MaxMemAlloc": 4096,
-                }
-                if server:
-                    cfg.update(JoinServerOnLaunch=True, JoinServerOnLaunchAddress=server)
-                    with open(os.path.join(game, "servers.dat"), "wb") as f:
-                        f.write(prism.servers_dat(name, server))
-                prism.write_cfg(os.path.join(staging, "instance.cfg"), cfg)
-                os.rename(staging, os.path.join(base, iid))
-            except BaseException:
-                shutil.rmtree(staging, ignore_errors=True)
-                raise
         return {"id": iid, "name": name, "skipped": skipped}
+
+    def make_for_world(self, name, spec, server="", source=None, fill=None):
+        """An instance that fits a doodcraft world, as described by spec.
+
+        source: an instance to copy the game from, without its worlds. fill(game folder) can add to it at the end.
+        """
+        if server:
+            server_ping.parse_address(server)
+        with self.lock:
+            taken = {i["name"].lower() for i in prism.list_instances(self.home)}
+            title, n = name, 2
+            while title.lower() in taken:
+                title, n = f"{name} {n}", n + 1
+            title = self._new_name(title)
+            skipped = []
+            with self._building(title, server) as (staging, iid):
+                game = os.path.join(staging, "minecraft")
+                if source:
+                    self._copy_game(source, staging)
+                elif spec.get("pack"):
+                    pack = spec["pack"]
+                    if not pack.get("url") or not pack.get("sha512"):
+                        raise UserError(f"Install {pack['title']} {pack['version']} in Prism first. "
+                                        "This world is too old for Prism Deck to do it.")
+                    _, components = packs.install(pack["url"], pack["sha512"], staging, self.progress)
+                    prism.write_pack(staging, {"formatVersion": 1, "components": components})
+                    skipped = self._add_defaults(staging, [CONTROLIFY])
+                else:
+                    self._from_spec(staging, spec)
+                    skipped = self._add_defaults(staging, REQUIRED + OPTIONAL)
+                if fill:
+                    fill(game)
+        return {"id": iid, "name": title, "skipped": skipped}
+
+    def _from_spec(self, staging, spec):
+        mc, loader, version = spec.get("minecraft"), spec.get("loader") or "fabric", spec.get("loaderVersion")
+        if mc not in self._releases():
+            raise UserError("Doodcraft doesn't know this world's Minecraft version yet. Try again in a minute.")
+        if loader not in ("fabric", "neoforge") or (loader == "neoforge" and not version):
+            raise UserError("Prism Deck can't make an instance for this world.")
+        pack = prism.new_pack(mc, self._loader())
+        if loader == "neoforge":
+            pack["components"][1] = {"uid": "net.neoforged", "version": version}
+        elif _ver(version) > _ver(pack["components"][1]["version"]):
+            pack["components"][1]["version"] = version
+        prism.write_pack(staging, pack)
+        self._fetch([{"name": m["file"], "files": [{"filename": m["file"], "url": m["url"], "hashes": {"sha512": m["sha512"]}}]}
+                     for m in spec["mods"]], os.path.join(staging, "minecraft/mods"))
+
+    def _add_defaults(self, path, wanted):
+        """Add those of the default mods that exist for this instance. Returns the titles of the others."""
+        info = prism.describe(path)
+        mc, loader = info["minecraft"], info["loader"].lower()
+        folder, rows = self._installed(path)
+        have = {r["version"]["project_id"] for r in rows if r["version"]}
+        add, skipped = [], []
+        for pid in wanted:
+            if pid in have:
+                continue
+            if modrinth.best_version(pid, mc, loader):
+                add.append(pid)
+            else:
+                skipped.append(modrinth.project(pid)["title"])
+        self._fetch(modrinth.resolve(add, mc, have, loader), folder)
+        return skipped
+
+    def _copy_game(self, source, staging):
+        path, _ = self._open(source)
+        self.progress("Copying the instance")
+        game, leave = prism.game_dir(path), {"saves", "logs", "crash-reports", "screenshots", "servers.dat", "servers.dat_old"}
+        shutil.copytree(game, os.path.join(staging, "minecraft"), symlinks=True, dirs_exist_ok=True,
+                        ignore=lambda folder, names: leave & set(names) if folder == game else set())
+        shutil.copy2(os.path.join(path, "mmc-pack.json"), staging)
+
+    def list_worlds(self, iid):
+        path, _ = self._open(iid)
+        return worlds.list_worlds(prism.game_dir(path))
 
     # ---- mods ----
 

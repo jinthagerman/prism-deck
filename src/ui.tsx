@@ -82,10 +82,11 @@ const PromptModal: FC<{
   title: string;
   description?: string;
   secret?: boolean;
+  initial?: string;
   onDone: (value: string | null) => void;
   closeModal?: () => void;
-}> = ({ title, description, secret, onDone, closeModal }) => {
-  const [value, setValue] = useState("");
+}> = ({ title, description, secret, initial = "", onDone, closeModal }) => {
+  const [value, setValue] = useState(initial);
   const finish = (result: string | null) => {
     onDone(result);
     closeModal?.();
@@ -97,9 +98,9 @@ const PromptModal: FC<{
   );
 };
 
-export const prompt = (title: string, description?: string, secret = false) =>
+export const prompt = (title: string, description?: string, secret = false, initial = "") =>
   new Promise<string | null>((resolve) =>
-    showModal(<PromptModal title={title} description={description} secret={secret} onDone={resolve} />),
+    showModal(<PromptModal title={title} description={description} secret={secret} initial={initial} onDone={resolve} />),
   );
 
 export const confirm = (title: string, description: ReactNode, ok: string) =>

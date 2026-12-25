@@ -7,7 +7,7 @@ mod Minecraft instances on a Steam Deck without leaving Game Mode. It works with
 **[Try the interactive walkthrough](https://jinthagerman.github.io/prism-deck/)** to see how it works.
 
 > **Status: early.** The backend is tested against the live Modrinth, Mojang and Prism services, and Prism 12 loads the
-> instances it creates. The Game Mode interface has not been tested on a real Steam Deck yet.
+> instances it creates. The doodcraft part is new and not in a release yet. The Game Mode interface has not been tested on a real Steam Deck yet.
 
 ## Features
 
@@ -21,6 +21,8 @@ mod Minecraft instances on a Steam Deck without leaving Game Mode. It works with
   automatically.
 - **Update safely.** Updating mods never changes the Minecraft version. Moving to a newer Minecraft is a separate step
   that backs up worlds first and turns off mods that are not ready.
+- **Play together on your own server.** Optional: with [doodcraft](#doodcraft) at home, move a single-player world online,
+  join the family's worlds, and copy one back.
 - **Mod filter with a parent PIN.** See [the limits](#the-mod-filter) before relying on it.
 
 ### Default mods
@@ -103,6 +105,21 @@ Set a PIN, or anyone can turn the filter off. It only covers this plugin: Prism 
 - Instances can only be deleted in Prism, because that deletes their worlds. The next sync removes the library entry.
   Sync never touches entries the plugin did not create.
 
+### Doodcraft
+
+Doodcraft is a self-hosted Minecraft server platform for families. If you run it at home, choose **Connect to doodcraft** in
+the plugin, enter its address, pick who you are and type your doodcraft PIN. Each Steam account connects as one person.
+
+- **Play** wakes a world and joins it. If this Deck has no matching instance yet, one is made first, including the whole
+  modpack for worlds that need one.
+- **Move to doodcraft** is in an instance's **Worlds** tab. It copies the world, and doodcraft installs the same mods on the
+  server. Mods that are not on Modrinth can't go along; you are told which before anything is sent. Once the online world
+  has started, the instance joins it. The copy on the Deck is never deleted, only marked "(moved)".
+- **Copy to Deck** makes a separate instance with its own copy of the world. The two do not stay in sync.
+- The connection only works on the home network, and is not encrypted unless doodcraft's address starts with `https://`.
+  Joining worlds works from elsewhere if doodcraft is set up for that.
+- The mod filter does not apply to mods that come with an online world.
+
 ### Other mod loaders
 
 Forge, NeoForge, Quilt and vanilla instances get a library entry, but their mods cannot be managed here.
@@ -125,6 +142,7 @@ builds and publishes it, and installed copies will offer the update.
 | `main.py` | Entry point Decky calls |
 | `py_modules/prism_deck/` | Instances, mods, filter and server checks (Python standard library only) |
 | `tests/` | Backend tests |
+| `py_modules/prism_deck/cloud.py` | Doodcraft: signing in, joining, moving worlds |
 | `docs/` | The walkthrough, served by GitHub Pages |
 
 ## License

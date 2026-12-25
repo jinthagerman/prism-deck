@@ -1,4 +1,5 @@
 """Prism Launcher's files on disk: where instances live and how they are described."""
+import contextlib
 import json
 import os
 import re
@@ -44,9 +45,11 @@ def read_cfg(path):
     return out
 
 
-def write_atomic(path, text):
+def write_atomic(path, text, mode=0o666):
     tmp = path + ".decky-tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
+    with contextlib.suppress(FileNotFoundError):
+        os.unlink(tmp)  # left by a crash, perhaps with other permissions
+    with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode), "w", encoding="utf-8") as f:
         f.write(text)
         f.flush()
         os.fsync(f.fileno())
@@ -55,6 +58,29 @@ def write_atomic(path, text):
 
 def write_cfg(path, values):
     write_atomic(path, "[General]\n" + "".join(f"{k}={_escape(v)}\n" for k, v in values.items()))
+
+
+def change_cfg(path, values):
+    """Set values in the [General] section, keeping every other line as it is."""
+    with open(path, encoding="utf-8") as f:
+        lines = f.read().splitlines()
+    general = next((i for i, line in enumerate(lines) if line.strip() == "[General]"), None)
+    if general is None:
+        lines.insert(0, "[General]")
+        general = 0
+    end = next((i for i in range(general + 1, len(lines)) if lines[i].startswith("[")), len(lines))
+    kept = [line for line in lines[general + 1 : end] if line.partition("=")[0].strip() not in values]
+    new = [f"{k}={_escape(v)}" for k, v in values.items()]
+    write_atomic(path, "\n".join(lines[: general + 1] + new + kept + lines[end:]) + "\n")
+
+
+def join_server(path, name, address):
+    """Make an existing instance join this server when it starts."""
+    change_cfg(os.path.join(path, "instance.cfg"), {"JoinServerOnLaunch": True, "JoinServerOnLaunchAddress": address})
+    servers = os.path.join(game_dir(path), "servers.dat")
+    if not os.path.exists(servers):
+        with open(servers, "wb") as f:
+            f.write(servers_dat(name, address))
 
 
 def data_root(home):

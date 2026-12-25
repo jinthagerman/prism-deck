@@ -21,16 +21,16 @@ def projects(ids):
     return {p["id"]: p for p in out}
 
 
-def versions(pid, mc=None):
-    params = {"loaders": '["fabric"]', "include_changelog": "false"}
+def versions(pid, mc=None, loader="fabric"):
+    params = {"loaders": json.dumps([loader]), "include_changelog": "false"}
     if mc:
         params["game_versions"] = json.dumps([mc])
     return get_json(f"{API}/project/{pid}/version", params)
 
 
-def best_version(pid, mc):
+def best_version(pid, mc, loader="fabric"):
     """Newest release for this Minecraft version, or the newest beta if there is no release."""
-    found = sorted(versions(pid, mc), key=lambda v: v["date_published"], reverse=True)
+    found = sorted(versions(pid, mc, loader), key=lambda v: v["date_published"], reverse=True)
     for kind in ("release", "beta", "alpha"):
         for v in found:
             if v["version_type"] == kind:
@@ -66,14 +66,14 @@ def main_file(version):
     return next((f for f in files if f.get("primary")), files[0])
 
 
-def resolve(pids, mc, have=()):
+def resolve(pids, mc, have=(), loader="fabric"):
     """Versions to install for pids plus every required dependency not already in have."""
     have, picked, queue = set(have), {}, list(pids)
     while queue:
         pid = queue.pop(0)
         if pid in have or pid in picked:
             continue
-        version = best_version(pid, mc)
+        version = best_version(pid, mc, loader)
         if version is None:
             raise UserError(f"{project(pid)['title']} is not available for Minecraft {mc}.")
         if version["project_id"] in have or version["project_id"] in picked:
