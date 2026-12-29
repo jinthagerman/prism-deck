@@ -7,7 +7,7 @@ mod Minecraft instances on a Steam Deck without leaving Game Mode. It works with
 **[Try the interactive walkthrough](https://jinthagerman.github.io/prism-deck/)** to see how it works.
 
 > **Status: early.** The backend is tested against the live Modrinth, Mojang and Prism services, and Prism 12 loads the
-> instances it creates. The doodcraft part is new and not in a release yet. The Game Mode interface has not been tested on a real Steam Deck yet.
+> instances it creates. The doodcraft part is new in 0.2.0. The Game Mode interface has not been tested on a real Steam Deck yet.
 
 ## Features
 
