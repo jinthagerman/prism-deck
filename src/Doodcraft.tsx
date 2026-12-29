@@ -11,6 +11,7 @@ const STATUS: Record<string, string> = {
   building: "Being built",
   asleep: "Asleep",
   waking: "Waking up",
+  moving: "Moving to another game host. Try again in a minute",
   awake: "Awake",
   stopping: "Going to sleep",
   failed: "Could not be built",
@@ -27,6 +28,8 @@ const MOVES: Record<string, string> = {
     "Built, but not started yet. Wake it on the doodcraft page. If it falls asleep again right away, one of its mods probably doesn't work on a server.",
 };
 const JOINABLE = ["asleep", "waking", "awake"];
+/** Joining is refused for now, but the world gets there by itself. */
+const SOON = "moving";
 
 /** Calls now and then every few seconds, one at a time, for as long as the component is shown. */
 function usePolling(task: () => Promise<void>) {
@@ -123,7 +126,7 @@ export const CloudSection: FC<{ open: () => void; onChanged: () => void }> = ({ 
       {found && !found.reachable && <Note>The game host is not answering.</Note>}
       <MoveNotes moves={moves} />
       {found?.worlds
-        .filter((w) => JOINABLE.includes(w.status))
+        .filter((w) => w.status === SOON || JOINABLE.includes(w.status))
         .map((w) => (
           <PanelSectionRow key={w.id}>
             <Focusable style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 0" }}>
@@ -133,7 +136,7 @@ export const CloudSection: FC<{ open: () => void; onChanged: () => void }> = ({ 
               </div>
               <DialogButton
                 style={{ width: 44, minWidth: 0, padding: 12 }}
-                disabled={!!busy || !w.address || !w.fits}
+                disabled={!!busy || !w.address || !w.fits || w.status === SOON}
                 onClick={() =>
                   run(w.instance ? "Starting" : "Getting the game ready", async () => {
                     await join(w);

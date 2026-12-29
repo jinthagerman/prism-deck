@@ -1,5 +1,6 @@
 import { backend, cloud, Instance, Shortcuts } from "./backend";
 import { drawArt } from "./art";
+import { toast } from "./ui";
 
 const FLATPAK = "/usr/bin/flatpak";
 const PRISM = "org.prismlauncher.PrismLauncher";
@@ -81,7 +82,12 @@ export function syncLibrary(): Promise<{ added: number; removed: number }> {
 
 export async function play(id: string) {
   // Joining wakes a doodcraft world as well, so this only shortens the wait.
-  steamReady().then((steamId) => cloud.wake(steamId, id)).catch(() => undefined);
+  steamReady()
+    .then((steamId) => cloud.wake(steamId, id))
+    .then(({ moving }) => {
+      if (moving) toast("Doodcraft", "This world is moving to another game host. Join again in a minute.");
+    })
+    .catch(() => undefined);
   let entry = (await backend.getShortcuts(await steamReady()))[id];
   if (!entry || !appStore.GetAppOverviewByAppID(entry.appid)) {
     await syncLibrary();

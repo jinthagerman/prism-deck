@@ -230,14 +230,18 @@ class Cloud:
         return self._call(steam_id, "POST", f"/worlds/{int(world)}/{action}")
 
     def wake(self, steam_id, iid):
-        """Give the world an instance joins a head start. Joining wakes it too, so failing does not matter."""
+        """Give the world an instance joins a head start. Joining wakes it too, so failing does not matter.
+        Says whether the world is on its way to another game host, as nobody can join until it gets there."""
         address = next((i["server"].lower() for i in self.core.list_instances() if i["id"] == iid), "")
         if not address or not self._saved(steam_id):
-            return
+            return {"moving": False}
         with contextlib.suppress(UserError):
             for w in self._call(steam_id, "GET", "/worlds")["worlds"]:
-                if (w.get("address") or "").lower() == address and w["status"] == "asleep":
-                    self.power(steam_id, w["id"], "start")
+                if (w.get("address") or "").lower() == address:
+                    if w["status"] == "asleep":
+                        w = self.power(steam_id, w["id"], "start")
+                    return {"moving": w["status"] == "moving"}
+        return {"moving": False}
 
     def get_instance(self, steam_id, world):
         """Make an instance that joins this world."""

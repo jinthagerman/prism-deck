@@ -141,7 +141,7 @@ export const cloud = {
   setAccount: method<[steamId: string, name: string], Account>("cloud_set_account"),
   worlds: method<[steamId: string], { reachable: boolean; worlds: CloudWorld[] }>("cloud_list_worlds"),
   power: method<[steamId: string, world: number, action: Action], void>("cloud_power"),
-  wake: method<[steamId: string, instance: string], void>("cloud_wake"),
+  wake: method<[steamId: string, instance: string], { moving: boolean }>("cloud_wake"),
   getInstance: method<[steamId: string, world: number], Made>("cloud_get_instance"),
   plan: method<[steamId: string, instance: string, folder: string, name: string, players: string[]], Plan>("cloud_plan"),
   cancel: method<[steamId: string, move: string], void>("cloud_cancel"),

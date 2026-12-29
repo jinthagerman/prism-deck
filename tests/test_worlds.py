@@ -197,11 +197,13 @@ class Doodcraft(BaseHTTPRequestHandler):
             return self.answer({"error": "Pair again."}, 401)
         if route == "GET /me":
             return self.answer({"id": 1, "account": {"uuid": ME, "name": "AlexMC"}, "friends": []})
-        world = {"id": 7, "name": "Castle", "status": "asleep", "address": "castle.mc.home", "minecraft": "26.2", "actions": ["start"]}
+        world = {"id": 7, "name": "Castle", "status": s.world_status, "address": "castle.mc.home", "minecraft": "26.2", "actions": ["start"]}
         if route == "GET /worlds":
             return self.answer({"reachable": True, "worlds": [world]})
         if route in ("GET /worlds/7", "POST /worlds/7/start"):
-            s.started += self.command == "POST"
+            if self.command == "POST":
+                s.started += 1
+                world["status"] = s.start_gives
             return self.answer(world)
         if route == "GET /worlds/7/instance":
             return self.answer({"minecraft": "26.2", "loader": None, "loaderVersion": None, "pack": None, "mods": []})
@@ -241,7 +243,7 @@ class Moving(Base):
     def setUp(self):
         super().setUp()
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Doodcraft)
-        self.server.__dict__.update(signed_out=False, started=0, refuse=False, sha=None, state="", uploaded=b"")
+        self.server.__dict__.update(signed_out=False, world_status="asleep", start_gives="waking", started=0, refuse=False, sha=None, state="", uploaded=b"")
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
@@ -298,8 +300,14 @@ class Moving(Base):
         self.assertEqual(worlds.describe(root)["name"], "Zoë's castle (moved)")
         world = c.list_worlds("9")["worlds"][0]
         self.assertEqual((world["instance"], world["fits"]), (iid, True))
-        c.wake("9", iid)
+        self.assertEqual(c.wake("9", iid), {"moving": False})
         self.assertEqual(self.server.started, 1)
+        self.server.start_gives = "moving"
+        self.assertEqual(c.wake("9", iid), {"moving": True})
+        self.server.world_status = "moving"
+        self.assertEqual(c.wake("9", iid), {"moving": True})
+        self.assertEqual(self.server.started, 2)
+        self.server.world_status = "asleep"
 
         with mock.patch.object(cloud, "POLL_SECONDS", 0):
             self.server.sha = "0" * 128
